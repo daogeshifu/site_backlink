@@ -18,14 +18,13 @@
   const typeOf = (s) => s.site_type || R.UNSET;
 
   // userReport：用户目录的报告（还没有独立站时也是）；否则是 SKILL 自带的网页
-  function header(userReport, hasSites, data) {
-    const eyebrow = userReport ? (hasSites ? '第一部分 · 外链库' : '外链库') : 'CCG 外链库';
+  function header(data, showList) {
     return h('div', { class: 'view-head' }, h('div', null,
-      h('div', { class: 'eyebrow' }, eyebrow),
-      h('h1', { class: 'view-title' }, '外链库：哪些外链网站能给独立站留链接'),
-      h('p', { class: 'view-desc' }, userReport
-        ? `外链网站从竞品的外链里挖出来，有的脚本判过、有的人看过、有的真提交过。完整外链库 = CCG 外链库 + 用户外链库，同一个外链网站以用户外链库为准。先看能用的有多少、每个结论是怎么得出的、怎么发最省事${hasSites ? '、各独立站发了多少' : ''}，最后在清单里按条件筛。`
-        : '这是 SKILL 自带的外链库：外链网站从竞品的外链里挖出来，有的脚本判过、有的人看过、有的真提交过。先看能用的有多少、每个结论是怎么得出的、怎么发最省事，最后在清单里按条件筛。')),
+      h('h1', { class: 'view-title' }, '外链库概览'),
+      h('p', { class: 'view-desc' }, data.user_report
+        ? '汇总 CCG 外链库与用户外链库，同一网站以用户记录为准。'
+        : '内置 CCG 外链库，汇总从竞品外链中发现的渠道。',
+        h('button', { type: 'button', class: 'jump-link', onclick: showList }, '查看完整清单', R.icon('arrow')))),
       R.updatedBox(data.library_updated_at, data.library_note));
   }
 
@@ -40,27 +39,26 @@
     const tested = lib.filter((s) => s.source === '提交实测').length;
     const direct = free.filter((s) => s.group === '直接提交').length;
     const signup = free.filter((s) => s.group === '注册账号提交').length;
-    const tile = (el, verdict) => { el.style.cursor = 'pointer'; el.addEventListener('click', () => onPick(verdict)); return el; };
-    const usable = `可用 ${(by.get('免费类') || 0) + (by.get('付费类') || 0)} 个 · 不可用 ${by.get('不可用') || 0} 个`;
+    const usable = `可用 ${free.length + (by.get('付费类') || 0)} 个 · 不可用 ${no.length} 个`;
     return h('div', { class: 'kpis' },
-      R.kpi('外链库里的外链网站', String(lib.length), userReport ? `${usable} · 用户外链库 ${userCount} 个` : usable, { hero: true, unit: '个' }),
-      tile(R.kpi('免费类', String(by.get('免费类') || 0), `直接提交 ${direct} · 要注册 ${signup} · 还没分类 ${free.length - direct - signup}`, { color: 'var(--free)' }), '免费类'),
-      tile(R.kpi('付费类', String(by.get('付费类') || 0), `另有 ${freeWithPaid} 个免费类外链网站带付费加速档`, { color: 'var(--paid)' }), '付费类'),
-      tile(R.kpi('不可用', String(by.get('不可用') || 0), `其中 ${pageScopeNo} 个只是竞品那一页留不了链接`, { color: 'var(--no)' }), '不可用'),
+      R.kpi('外链网站总数', String(lib.length), userReport ? `${usable} · 用户库 ${userCount} 个` : usable, { hero: true, unit: '个' }),
+      R.kpi('免费类', String(free.length), `直接提交 ${direct} · 需注册 ${signup} · 未分类 ${free.length - direct - signup}`, { color: 'var(--free)', onPick: () => onPick('免费类') }),
+      R.kpi('付费类', String(by.get('付费类') || 0), `另有 ${freeWithPaid} 个免费渠道可付费加速`, { color: 'var(--paid)', onPick: () => onPick('付费类') }),
+      R.kpi('不可用', String(no.length), `其中 ${pageScopeNo} 个仅限已核对页面`, { color: 'var(--no)', onPick: () => onPick('不可用') }),
       hasSites
-        ? R.kpi('已收录独立站', String(included), '至少一个独立站在上面拿到了链接的外链网站（看各独立站的提交台账）', { color: 'var(--st-good)' })
-        : R.kpi('提交实测过', String(tested), '真去提交过、核对过怎么发的外链网站', { color: 'var(--st-good)' }));
+        ? R.kpi('已收录渠道', String(included), '已为至少一个独立站收录外链', { color: 'var(--st-good)' })
+        : R.kpi('提交实测', String(tested), '已通过实际提交核对的渠道', { color: 'var(--ord-3)' }));
   }
 
   function verdictCard(lib) {
     const by = R.countBy(lib, (s) => s.verdict);
     const no = lib.filter((s) => s.verdict === '不可用');
     const pageScope = no.filter((s) => s.scope === '页面').length;
-    return R.card('整个外链库的结论构成', '每个外链网站只有一个结论：免费能发 / 要付钱 / 留不下链接',
-      C.segBar(R.VERDICTS.map((v) => ({ name: v.key, value: by.get(v.key) || 0, color: v.color, ink: v.ink, desc: v.desc })), { title: '外链库' }),
-      R.note(h('b', null, `不可用的 ${no.length} 个里，${pageScope} 个结论范围是「页面」`),
-        '：只说明竞品那一页留不了链接（比如编辑写的文章、评论关了），以后碰到这个外链网站的别的页面还要重新看；另外 ',
-        h('b', null, `${no.length - pageScope} 个是「整站」`), '不可用，以后直接跳过。'));
+    const usable = (by.get('免费类') || 0) + (by.get('付费类') || 0);
+    return R.card('渠道可用性分布', '免费类和付费类均计入可用渠道',
+      C.donut(R.VERDICTS.map((v) => ({ name: v.key, value: by.get(v.key) || 0, color: v.color, desc: v.desc })), R.pct(usable, lib.length), '可用占比'),
+      R.note(h('b', null, `${pageScope} 个仅当前页面不可用`), '，其他页面需重新核对。',
+        h('b', null, `另有 ${no.length - pageScope} 个整站不可用。`)));
   }
 
   function sourceCard(lib) {
@@ -73,10 +71,10 @@
       };
     });
     const freeAuto = lib.filter((s) => s.verdict === '免费类' && s.source === '自动预判').length;
-    return R.card('每个结论是怎么得出的', '按结论来源分：提交实测 > 人工复核 > 自动预判',
+    return R.card('结论的核对来源', '按提交实测、人工复核与自动预判拆分各类渠道',
       C.hbars(rows, { labelW: '64px', valueW: '48px', tipValue: (x, total) => `${x.value} 个 · ${R.pct(x.value, total)}` }),
-      C.legend(R.SOURCES.slice().reverse().map((s) => ({ name: `${s.key}：${s.desc}`, color: s.color }))),
-      R.note(h('b', null, `免费类里有 ${freeAuto} 个还是自动预判`), '，没人看过，发之前要先打开这个外链网站核对一遍收录条件。'));
+      C.legend(R.SOURCES.slice().reverse().map((s) => ({ name: s.key, color: s.color, desc: s.desc }))),
+      R.note(h('b', null, `${freeAuto} 个免费渠道仅经自动预判`), '，提交前请先核对收录条件。'));
   }
 
   function howCard(lib) {
@@ -85,7 +83,7 @@
     const cols = [...R.SITE_TYPES, R.UNSET];
     const count = (g, t) => free.filter((s) => groupOf(s) === g && typeOf(s) === t).length;
     const best = count('直接提交', '导航与产品发布类');
-    return R.card('免费类外链网站：按发外链方式和业务类型分', `免费类 ${free.length} 个，颜色越深数量越多`,
+    return R.card('提交方式与业务类型', `共 ${free.length} 个免费渠道，颜色越深数量越多`,
       C.heat(rows, cols, count, { unitName: '免费类外链网站' }),
       R.note(h('b', null, `「直接提交 × 导航与产品发布类」${best} 个最省事`), '：不用注册，填表就行，对方给独立站建一个收录页。',
         h('b', null, '「要挂回链或徽章」'), '要先在独立站上挂对方链接，刚上线的独立站暂时不做。「还没分类」的是自动预判还没人核对过。'));
@@ -104,7 +102,7 @@
       return { label: name, n: list.length, segs: verdictSegs(list), value: String(list.length), sub: `免费 ${free}`, tipSub: `赛道大类：${industryGroupOf.get(name) || '—'}` };
     }).filter((r) => r.n).sort((a, b) => b.n - a.n);
     const empty = industries.map((x) => x.name).filter((name) => !lib.some((s) => s.industry === name));
-    return R.card('外链库按所属行业', '每个外链网站本身是做哪个行业的；按外链网站数从多到少排，颜色按结论分',
+    return R.card('按所属行业', '按网站数量降序排列，颜色表示渠道可用性',
       C.hbars(rows, { labelW: '136px', valueW: '86px', tipValue: (x, total) => `${x.value} 个 · ${R.pct(x.value, total)}` }),
       C.legend(R.VERDICTS.map((v) => ({ name: v.key, color: v.color }))),
       empty.length ? R.note(h('b', null, `还没有外链网站的行业 ${empty.length} 个`), `：${empty.join('、')}。`) : null);
@@ -122,7 +120,7 @@
         tipSub: [...members.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join('、') || null,
       };
     }).filter((r) => r.n);
-    return R.card('外链库按赛道大类', '同一个赛道大类里的行业互为相近赛道；鼠标停在条上看大类里各行业的数量',
+    return R.card('按赛道大类', '同一大类内的行业互为相近赛道，可在图中查看明细',
       C.hbars(rows, { labelW: '72px', valueW: '48px', tipValue: (x, total) => `${x.value} 个 · ${R.pct(x.value, total)}` }),
       C.legend(R.VERDICTS.map((v) => ({ name: v.key, color: v.color }))),
       R.note(h('b', null, '「不分行业」'), '是综合导航站、综合论坛博客这类什么行业都收的外链网站，对任何独立站都能发；只收某个行业的网站归那个行业（比如 AI 工具导航站归 AI产品工具）。'));
@@ -207,7 +205,7 @@
     const industryOptions = [...industries.map((x) => x.name), R.INDUSTRY_UNSET].filter((name) => lib.some((s) => R.industryOf(s) === name));
     const groupOptions = [...new Set(industries.map((x) => x.group))].filter((g) => lib.some((s) => industryGroupOf.get(s.industry) === g));
     const state = { q: '', verdict: picked || '全部', industry: '全部', industryGroup: '全部', group: '全部', type: '全部', source: '全部', usage: '全部', origin: '全部', paid: false };
-    const counter = h('span', { class: 'filter-count' });
+    const counter = h('span', { class: 'filter-count', role: 'status' });
 
     const usageOptions = ['全部', ...independentSites.map((s) => `${s} 没发过`), USED_ANY];
     const select = (label, options, key) => h('select', {
@@ -226,18 +224,18 @@
     });
 
     const filters = h('div', { class: 'filters' },
-      h('input', { type: 'search', placeholder: '搜外链网站、怎么发、依据…', 'aria-label': '搜索', oninput: (e) => { state.q = e.target.value.trim().toLowerCase(); refresh(); } }),
-      chipBox,
-      select('所属行业', ['全部', ...industryOptions], 'industry'),
-      select('赛道大类', ['全部', ...groupOptions], 'industryGroup'),
-      select('发外链方式', ['全部', ...R.GROUPS, R.UNSET], 'group'),
-      select('业务类型', ['全部', ...R.SITE_TYPES, R.UNSET], 'type'),
-      select('结论来源', ['全部', ...R.SOURCES.map((s) => s.key).reverse()], 'source'),
-      hasUserLibrary ? select('哪层外链库', ['全部', ORIGIN_DEFAULT, ORIGIN_USER], 'origin') : null,
-      hasSites ? select('使用情况', usageOptions, 'usage') : null,
-      h('label', { class: 'chip', style: { cursor: 'pointer' } },
-        h('input', { type: 'checkbox', onchange: (e) => { state.paid = e.target.checked; refresh(); } }), '有付费档'),
-      counter);
+      h('div', { class: 'filter-primary' },
+        R.searchField('搜索网站、提交方式或判断依据', (e) => { state.q = e.target.value.trim().toLowerCase(); refresh(); }), chipBox),
+      h('div', { class: 'filter-options' },
+        select('所属行业', ['全部', ...industryOptions], 'industry'),
+        select('赛道大类', ['全部', ...groupOptions], 'industryGroup'),
+        select('发外链方式', ['全部', ...R.GROUPS, R.UNSET], 'group'),
+        select('业务类型', ['全部', ...R.SITE_TYPES, R.UNSET], 'type'),
+        select('结论来源', ['全部', ...R.SOURCES.map((s) => s.key).reverse()], 'source'),
+        hasUserLibrary ? select('哪层外链库', ['全部', ORIGIN_DEFAULT, ORIGIN_USER], 'origin') : null,
+        hasSites ? select('使用情况', usageOptions, 'usage') : null,
+        h('label', { class: 'check-filter' },
+          h('input', { type: 'checkbox', onchange: (e) => { state.paid = e.target.checked; refresh(); } }), '有付费档')));
 
     const columns = [
       { key: 'site', label: '外链网站', cls: 'site', sort: (s) => s.site, firstDir: 'asc', render: (s) => s.site },
@@ -289,14 +287,14 @@
     function refresh() {
       chips.forEach((btn, i) => btn.setAttribute('aria-pressed', String(chipLabels[i] === state.verdict)));
       const rows = lib.filter(match);
-      counter.textContent = `显示 ${rows.length} / ${lib.length} 个外链网站 · 点一行看详情`;
+      counter.textContent = `显示 ${rows.length} / ${lib.length} 个外链网站`;
       tbl.update(rows);
     }
     refresh();
 
-    const section = h('div', null,
-      R.sectionTitle('外链网站清单', '点表头排序，点一行展开看怎么发、判断依据和看过的页面'),
-      h('div', { class: 'card' }, filters, tbl.el));
+    const section = R.chapter('lib-list', '外链网站清单', 'list',
+      R.sectionTitle('外链网站清单', '点击表头排序，展开网站可查看提交入口、判断依据和已核对页面。'),
+      h('div', { class: 'card list-card' }, filters, counter, tbl.el));
     section._pick = (verdict) => { state.verdict = verdict; refresh(); };
     return section;
   }
@@ -306,29 +304,20 @@
     const independentSites = data.independent_sites.map((s) => s.site);
     const hasSites = independentSites.length > 0;
     const hasProvenance = lib.some((s) => s.competitors.length);  // 竞品出处来自用户目录的分析结果目录
-    root.textContent = '';
-    let list = null;
-    const pick = (verdict) => { list._pick(verdict); list.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-    root.appendChild(header(Boolean(data.user_report), hasSites, data));
-    root.appendChild(kpis(lib, pick, Boolean(data.user_report), hasSites));
-    root.appendChild(R.sectionTitle('外链库的结论', '每个外链网站的结论是什么、是怎么得出的'));
-    root.appendChild(h('div', { class: 'grid grid-5-7' }, verdictCard(lib), sourceCard(lib)));
-    root.appendChild(R.sectionTitle('外链库的行业组成', '按外链网站本身做哪个行业分（所属行业）；发外链先做跟独立站同赛道、相近赛道的'));
-    root.appendChild(h('div', { class: 'grid grid-7-5' }, industryCard(lib, data.industries), industryGroupCard(lib, data.industries)));
-    root.appendChild(R.sectionTitle('免费类外链网站：怎么发、权重多高', '左边按发外链方式和业务类型分，右边按域名权重分'));
-    root.appendChild(h('div', { class: 'grid grid-7-5' }, howCard(lib), rankCard(lib)));
-    if (hasProvenance) {
-      root.appendChild(R.sectionTitle('外链网站从哪来', '哪个竞品挖出来的、什么时候进的库'));
-      root.appendChild(h('div', { class: 'grid grid-2' }, competitorCard(lib), growthCard(lib)));
-    } else {
-      root.appendChild(R.sectionTitle('外链库是怎么攒起来的', '每个外链网站第一次进库的日期'));
-      root.appendChild(growthCard(lib));
-    }
-    if (hasSites) {
-      root.appendChild(R.sectionTitle('外链库的免费类外链网站，各独立站发了多少', '库里的免费类外链网站，每个独立站发到哪一步了'));
-      root.appendChild(coverageCard(lib, independentSites));
-    }
-    list = listSection(lib, independentSites, data.industries);
+    const list = listSection(lib, independentSites, data.industries);
+    const pick = (verdict) => { list._pick(verdict); R.jumpTo(list); };
+    const sourceTitle = hasProvenance ? '竞品来源与入库趋势' : '入库趋势';
+    root.replaceChildren(
+      R.chapter('lib-overview', '外链库概览', 'grid', header(data, () => R.jumpTo(list)), kpis(lib, pick, Boolean(data.user_report), hasSites)),
+      R.chapter('lib-verdict', '渠道可用性', 'pie', R.sectionTitle('渠道可用性'),
+        h('div', { class: 'grid grid-2' }, verdictCard(lib), sourceCard(lib))),
+      R.chapter('lib-industry', '行业与赛道', 'layers', R.sectionTitle('行业与赛道', '优先查看与独立站同赛道、相近赛道的渠道。'),
+        h('div', { class: 'grid grid-7-5' }, industryCard(lib, data.industries), industryGroupCard(lib, data.industries))),
+      R.chapter('lib-method', '提交方式与权重', 'bars', R.sectionTitle('提交方式与权重', '统计范围为免费类外链网站。'),
+        h('div', { class: 'grid grid-7-5' }, howCard(lib), rankCard(lib))),
+      R.chapter('lib-source', sourceTitle, 'trend', R.sectionTitle(sourceTitle),
+        hasProvenance ? h('div', { class: 'grid grid-2' }, competitorCard(lib), growthCard(lib)) : growthCard(lib)));
+    if (hasSites) root.appendChild(R.chapter('lib-coverage', '独立站覆盖', 'globe', R.sectionTitle('独立站覆盖'), coverageCard(lib, independentSites)));
     root.appendChild(list);
   }
 

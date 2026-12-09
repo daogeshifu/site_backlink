@@ -11,6 +11,34 @@
   }
   const sum = (list, fn) => list.reduce((acc, x) => acc + (fn ? fn(x) : x), 0);
 
+  // 圆环与图例使用同一组数据；图例也能通过键盘查看提示。
+  function donut(parts, value, label) {
+    const total = sum(parts, (p) => p.value);
+    const ring = s('svg', { viewBox: '0 0 120 120', 'aria-hidden': 'true' });
+    const track = { cx: 60, cy: 60, r: 49, fill: 'none', 'stroke-width': 13 };
+    ring.appendChild(s('circle', { ...track, stroke: 'var(--grid)' }));
+    let offset = 0;
+    const rows = parts.map((p) => {
+      const share = total ? p.value / total * 100 : 0;
+      const percent = pct(p.value, total);
+      const tip = () => ({ title: p.name, rows: [{ color: p.color, value: `${p.value} 个 · ${percent}` }], sub: p.desc });
+      if (share > 0) {
+        const gap = share < 100 ? Math.min(1, share / 4) : 0;
+        const arc = s('circle', { ...track, stroke: p.color, pathLength: 100,
+          'stroke-dasharray': `${share - gap} ${100 - share + gap}`, 'stroke-dashoffset': -offset, transform: 'rotate(-90 60 60)' });
+        arc._tip = tip;
+        ring.appendChild(arc);
+        offset += share;
+      }
+      return h('div', { class: 'mix-row', tip },
+        h('span', { class: 'mix-name' }, h('i', { class: 'legend-swatch', style: { background: p.color } }), p.name),
+        h('b', null, String(p.value)), h('span', { class: 'mix-share' }, percent));
+    });
+    return h('div', { class: 'mix-chart' },
+      h('div', { class: 'mix-ring' }, ring, h('div', { class: 'mix-center' }, h('b', null, value), h('span', null, label))),
+      h('div', { class: 'mix-legend' }, rows));
+  }
+
   // 一个整体拆成几块（≤7 块）。块里放占比（放得下才放），图例写名称和数量
   function segBar(parts, opts) {
     const o = opts || {};
@@ -80,7 +108,7 @@
       area.appendChild(h('div', { class: 'col' }, h('div', { class: 'col-total' }, String(totals[i])), stack));
     });
     const labels = h('div', { class: 'col-labels' }, cols.map((c) => h('div', null, c.label)));
-    return h('div', null, area, labels);
+    return h('div', { class: 'chart-scroll' }, h('div', { class: 'column-plot', style: { minWidth: `${cols.length * 45}px` } }, area, labels));
   }
 
   // 热力格：行 × 列的数量，颜色越深越多（单色阶）
@@ -104,7 +132,7 @@
     });
     const foot = h('tr', null, h('th', { class: 'row-head' }, '合计'),
       colKeys.map((c) => h('td', { class: 'total' }, String(sum(rowKeys, (r) => count(r, c))))), h('td', { class: 'total' }));
-    return h('table', { class: 'heat' }, h('thead', null, head), h('tbody', null, body, foot));
+    return h('div', { class: 'chart-scroll' }, h('table', { class: 'heat' }, h('thead', null, head), h('tbody', null, body, foot)));
   }
 
   // 纵轴刻度：步长取 1/2/5×10ⁿ 的整数，最多约 5 格
@@ -207,9 +235,10 @@
   }
 
   function legend(items) {
-    return h('div', { class: 'legend' }, items.map((it) => h('span', { class: 'legend-item' },
+    return h('div', { class: 'legend' }, items.map((it) => h('span', { class: 'legend-item',
+      tip: it.desc ? () => ({ title: it.name, sub: it.desc }) : null },
       h('span', { class: it.kind === 'line' ? 'legend-line' : 'legend-swatch', style: { background: it.color } }), it.name)));
   }
 
-  window.Charts = { segBar, hbars, columns, heat, lineChart, meter, legend };
+  window.Charts = { donut, segBar, hbars, columns, heat, lineChart, meter, legend };
 })();

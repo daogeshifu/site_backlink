@@ -23,44 +23,66 @@
       });
     }
 
-    function header() {
-      return h('thead', null, h('tr', null, cfg.columns.map((c) => {
-        const active = state.sort && state.sort.key === c.key;
-        return h('th', {
-          class: c.sort ? 'sortable' : null,
-          title: c.title || null,
-          onclick: c.sort ? () => {
-            state.sort = active ? { key: c.key, dir: state.sort.dir === 'asc' ? 'desc' : 'asc' } : { key: c.key, dir: c.firstDir || 'desc' };
-            render();
-          } : null,
-        }, c.label, active ? h('span', { class: 'arrow' }, state.sort.dir === 'asc' ? '↑' : '↓') : null);
-      })));
+    const body = h('tbody');
+    const headers = new Map();
+    const head = h('thead', null, h('tr', null, cfg.columns.map((col) => {
+      const th = h('th', { scope: 'col', class: col.cls === 'num' ? 'num' : null, title: col.title || null });
+      if (!col.sort) { th.textContent = col.label; return th; }
+      const arrow = h('span', { class: 'arrow', 'aria-hidden': 'true' });
+      th.appendChild(h('button', { class: 'sort-button', type: 'button' }, col.label, arrow));
+      th.addEventListener('click', () => {
+        const same = state.sort && state.sort.key === col.key;
+        const dir = same ? (state.sort.dir === 'asc' ? 'desc' : 'asc') : (col.firstDir || 'desc');
+        state.sort = { key: col.key, dir };
+        render();
+      });
+      headers.set(col.key, { th, arrow });
+      return th;
+    })));
+    wrap.appendChild(h('table', { class: 'data' }, head, body));
+
+    function detailRow(row) {
+      return h('tr', { class: 'detail' }, h('td', { colspan: cfg.columns.length }, cfg.detail(row)));
     }
 
     function render() {
-      wrap.textContent = '';
+      for (const [key, { th, arrow }] of headers) {
+        const active = state.sort && state.sort.key === key;
+        if (active) th.setAttribute('aria-sort', state.sort.dir === 'asc' ? 'ascending' : 'descending');
+        else th.removeAttribute('aria-sort');
+        arrow.textContent = active ? (state.sort.dir === 'asc' ? '↑' : '↓') : '↕';
+      }
       const rows = sorted();
-      const body = h('tbody');
+      const fragment = document.createDocumentFragment();
       if (!rows.length) {
-        body.appendChild(h('tr', null, h('td', { colspan: cfg.columns.length }, h('div', { class: 'empty' }, cfg.emptyText || '没有符合条件的外链网站'))));
+        fragment.appendChild(h('tr', null, h('td', { colspan: cfg.columns.length }, h('div', { class: 'empty' }, cfg.emptyText || '没有符合条件的外链网站'))));
       }
       for (const row of rows) {
-        const isOpen = state.open.has(row);
-        const tr = h('tr', {
-          class: `row${isOpen ? ' open' : ''}`,
-          onclick: (e) => {
-            if (!cfg.detail || e.target.closest('a')) return;  // 点链接不展开
-            if (state.open.has(row)) state.open.delete(row); else state.open.add(row);
-            render();
-          },
-        }, cfg.columns.map((c) => {
-          const v = c.render ? c.render(row) : row[c.key];
-          return h('td', { class: c.cls || null }, v === null || v === undefined || v === '' ? '—' : v);
+        const open = state.open.has(row);
+        const toggle = cfg.detail ? h('button', {
+          type: 'button', class: 'row-toggle', 'aria-expanded': String(open), 'aria-label': `查看 ${row.site || ''} 详情`,
+        }, h('span', { 'aria-hidden': 'true' })) : null;
+        const tr = h('tr', { class: `row${open ? ' open' : ''}` }, cfg.columns.map((col, i) => {
+          const value = col.render ? col.render(row) : row[col.key];
+          return h('td', { class: col.cls || null }, i === 0 ? toggle : null, value === null || value === undefined || value === '' ? '—' : value);
         }));
-        body.appendChild(tr);
-        if (isOpen && cfg.detail) body.appendChild(h('tr', { class: 'detail' }, h('td', { colspan: cfg.columns.length }, cfg.detail(row))));
+        if (toggle) tr.addEventListener('click', (event) => {
+          if (event.target.closest('a')) return;
+          const opening = !state.open.has(row);
+          if (opening) {
+            state.open.add(row);
+            tr.after(detailRow(row));
+          } else {
+            state.open.delete(row);
+            tr.nextElementSibling.remove();
+          }
+          tr.classList.toggle('open', opening);
+          toggle.setAttribute('aria-expanded', String(opening));
+        });
+        fragment.appendChild(tr);
+        if (open && cfg.detail) fragment.appendChild(detailRow(row));
       }
-      wrap.appendChild(h('table', { class: 'data' }, header(), body));
+      body.replaceChildren(fragment);
     }
 
     render();

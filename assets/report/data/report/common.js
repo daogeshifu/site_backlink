@@ -31,6 +31,17 @@
     el.appendChild(child instanceof Node ? child : document.createTextNode(String(child)));
   }
 
+  function icon(name) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(ns, 'use');
+    use.setAttribute('href', '#i-' + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
   // ---------- 颜色和分类定义 ----------
   const VERDICTS = [
     { key: '免费类', color: 'var(--free)', ink: '#fff', desc: '能免费留链接' },
@@ -41,13 +52,13 @@
 
   // 台账状态：顺序 = 报告里的展示顺序
   const STATUSES = [
-    { key: '已收录', color: 'var(--st-good)', ink: '#fff', desc: '对方已经放上链接' },
-    { key: '已提交', color: 'var(--st-info)', ink: '#fff', desc: '交上去了，在等审核' },
+    { key: '已收录', color: 'var(--st-good)', ink: 'var(--status-ink)', desc: '对方已经放上链接' },
+    { key: '已提交', color: 'var(--st-info)', ink: 'var(--status-ink)', desc: '交上去了，在等审核' },
     { key: '待提交', color: 'var(--st-warn)', ink: '#0b0b0b', desc: '还没交' },
     { key: '待登录', color: 'var(--st-warn)', ink: '#0b0b0b', desc: '卡在登录，要人配合' },
-    { key: '被拒', color: 'var(--st-bad)', ink: '#fff', desc: '对方拒了' },
-    { key: '未收录', color: 'var(--st-bad)', ink: '#fff', desc: '查满 7 次还没收录' },
-    { key: '跳过', color: 'var(--st-skip)', ink: 'var(--ink-1)', desc: '决定不发' },
+    { key: '被拒', color: 'var(--st-bad)', ink: 'var(--status-ink)', desc: '对方拒了' },
+    { key: '未收录', color: 'var(--st-bad)', ink: 'var(--status-ink)', desc: '查满 7 次还没收录' },
+    { key: '跳过', color: 'var(--st-skip)', ink: 'var(--skip-ink)', desc: '决定不发' },
   ];
   const STATUS_COLOR = Object.fromEntries(STATUSES.map((s) => [s.key, s.color]));
 
@@ -82,8 +93,8 @@
   function shortDate(text) { return text ? String(text).slice(5, 10) : '—'; }
   function updatedBox(day, note) {  // 板块右上角的「最新更新日期」：日期由脚本按文件改动时间给，大字只写月-日；备注是 AI 写的这次更新了什么，另起一行
     return h('div', { class: 'view-updated' },
-      h('div', { class: 'label' }, '最新更新日期'),
-      h('div', { class: 'day' }, shortDate(day)),
+      h('div', { class: 'update-line' }, icon('clock'), h('span', null, '最近更新'),
+        h('span', { class: 'day', title: day || null }, shortDate(day))),
       note ? h('div', { class: 'note' }, note) : null);
   }
   function dateRange(from, to) {
@@ -161,6 +172,16 @@
   };
 
   // ---------- 版块 ----------
+  function chapter(id, label, symbol, ...body) {
+    return h('section', { id, class: 'report-section', tabindex: '-1', 'aria-label': label, dataset: { label, symbol } }, body);
+  }
+  function jumpTo(section) {
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function searchField(placeholder, oninput) {
+    return h('label', { class: 'search-field' }, icon('search'), h('input', { type: 'search', placeholder, 'aria-label': '搜索', oninput }));
+  }
   function sectionTitle(title, desc) {
     return h('div', { class: 'section-title' }, h('h2', null, title), desc ? h('p', null, desc) : null);
   }
@@ -172,10 +193,13 @@
   function note(...parts) { return h('div', { class: 'card-note' }, parts); }
   function kpi(label, value, sub, opts) {
     const o = opts || {};
-    return h('div', { class: `kpi${o.hero ? ' hero' : ''}`, tip: o.tip },
-      h('div', { class: 'kpi-label' }, o.color ? h('span', { class: 'swatch', style: { background: o.color } }) : null, label),
-      h('div', { class: 'kpi-value' }, value, o.unit ? h('small', null, o.unit) : null),
-      sub ? h('div', { class: 'kpi-sub' }, sub) : null);
+    return h(o.onPick ? 'button' : 'div', {
+      class: `kpi${o.hero ? ' hero' : ''}`, tip: o.tip, type: o.onPick ? 'button' : null,
+      onclick: o.onPick, title: o.onPick ? `查看${label}清单` : null,
+    },
+    h('span', { class: 'kpi-label' }, o.color ? h('span', { class: 'swatch', style: { background: o.color } }) : null, label, o.onPick ? icon('arrow') : null),
+    h('span', { class: 'kpi-value' }, value, o.unit ? h('small', null, o.unit) : null),
+    sub ? h('span', { class: 'kpi-sub' }, sub) : null);
   }
   function badge(text, color, muted) {
     return h('span', { class: `badge${muted ? ' muted' : ''}` }, color ? h('span', { class: 'dot', style: { background: color } }) : null, text);
@@ -197,9 +221,9 @@
   }
 
   window.R = {
-    h, VERDICTS, VERDICT_COLOR, STATUSES, STATUS_COLOR, SOURCES, GROUPS, SITE_TYPES, UNSET, MAX_CHECKS,
+    h, icon, VERDICTS, VERDICT_COLOR, STATUSES, STATUS_COLOR, SOURCES, GROUPS, SITE_TYPES, UNSET, MAX_CHECKS,
     INDUSTRY_UNSET, industryOf,
     parseDate, dayKey, daysBetween, shortDate, updatedBox, dateRange, pct, countBy, Tip,
-    sectionTitle, card, note, kpi, badge, statusBadge, verdictBadge, relBadge, empty, link, pathOf,
+    chapter, jumpTo, searchField, sectionTitle, card, note, kpi, badge, statusBadge, verdictBadge, relBadge, empty, link, pathOf,
   };
 })();

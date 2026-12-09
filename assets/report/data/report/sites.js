@@ -48,9 +48,8 @@
 
   function header(site) {
     return h('div', { class: 'view-head' }, h('div', null,
-      h('div', { class: 'eyebrow' }, '第二部分 · 各独立站发外链情况'),
-      h('h1', { class: 'view-title' }, '每个独立站的外链做到哪一步了'),
-      h('p', { class: 'view-desc' }, '每个独立站用同一套报告：拿到了多少外链、哪些在等外链网站审核、哪些要人动手、跳过了哪些、外链库里还有哪些没发。点下面的独立站卡片切换。')),
+      h('h1', { class: 'view-title' }, '独立站外链进度'),
+      h('p', { class: 'view-desc' }, '按站点查看收录、审核、待办和可继续申请的渠道。')),
       site ? R.updatedBox(site.ledger_updated_at, site.update_note) : null);  // 日期 = ledger.json 文件的改动时间，备注 = AI 写的这次更新了什么
   }
 
@@ -60,7 +59,7 @@
       return h('button', {
         type: 'button', role: 'tab', class: 'site-tab', 'aria-selected': String(s.site === current.site),
         onclick: () => onSwitch(s.site),
-      }, logoOf(s), h('div', null, h('div', { class: 'name' }, s.name), h('div', { class: 'meta' }, `${s.site} · 台账 ${s.entries.length} 个 · 已收录 ${included} 个`)));
+      }, logoOf(s), h('span', null, h('span', { class: 'name' }, s.name), h('span', { class: 'meta' }, `${s.site} · 台账 ${s.entries.length} 个 · 已收录 ${included} 个`)));
     }));
   }
 
@@ -165,7 +164,7 @@
 
     const tiles = h('div', { class: 'kpis kpis-4' },
       h('div', { class: 'kpi hero track-left' },  // 还能申请：按赛道关系拆成几个中总结，不放总数
-        h('h3', { class: 'track-left-title' }, '现有外链库还能发：'),
+        h('h3', { class: 'track-left-title' }, '各赛道剩余可申请渠道'),
         h('div', { class: 'track-left-grid' }, rows.map((r) => h('div', { class: 'track-left-item' },
           h('div', { class: 'track-left-name' }, r.track, h('span', null, TRACK_HINT[r.track] || '')),
           h('div', { class: 'track-left-value' }, String(r.left), h('small', null, '个')),
@@ -198,7 +197,7 @@
         h('tbody', null, rows.map((r) => tableRow(r.track, TRACK_HINT[r.track] || '', r)), tableRow('合计', '', all, 'total'))));
 
     return h('div', { class: 'ccg-cover' },
-      R.sectionTitle('免费类外链网站：申请了多少、还剩多少', `外链库里现在判成免费类的 ${all.n} 个外链网站，按跟这个独立站的赛道关系分开看（这个独立站的所属行业：${site.industry || '还没标'}）`),
+      R.sectionTitle('免费渠道覆盖', `共 ${all.n} 个免费渠道，按与本站所属行业（${site.industry || '未标注'}）的赛道关系拆分。`),
       tiles,
       h('div', { style: { marginTop: '18px' } }, R.card('按赛道关系看：申请了多少、还剩多少', '条越长 = 这类外链网站越多；鼠标停在条上看每段的数量',
         bars,
@@ -478,7 +477,7 @@
   function ledgerSection(site, entries, tracks) {
     const state = { status: '全部', track: '全部', q: '' };
     const trackOptions = tracks.filter((t) => entries.some((e) => e.track === t));
-    const counter = h('span', { class: 'filter-count' });
+    const counter = h('span', { class: 'filter-count', role: 'status' });
     const present = R.STATUSES.filter((s) => entries.some((e) => e.status === s.key));
     const labels = ['全部', ...present.map((s) => s.key)];
     const chipBox = h('div', { class: 'chips', role: 'group', 'aria-label': '按状态筛' });
@@ -520,48 +519,46 @@
       ]),
     });
     const filters = h('div', { class: 'filters' },
-      h('input', { type: 'search', placeholder: '搜外链网站、行业、备注…', 'aria-label': '搜索', oninput: (e) => { state.q = e.target.value.trim().toLowerCase(); refresh(); } }),
-      chipBox,
-      h('select', { 'aria-label': '赛道关系', onchange: (e) => { state.track = e.target.value; refresh(); } },
-        ['全部', ...trackOptions].map((t) => h('option', { value: t }, t === '全部' ? '赛道关系：全部' : t))),
-      counter);
+      h('div', { class: 'filter-primary' },
+        R.searchField('搜索网站、行业或备注', (e) => { state.q = e.target.value.trim().toLowerCase(); refresh(); }),
+        h('select', { 'aria-label': '赛道关系', onchange: (e) => { state.track = e.target.value; refresh(); } },
+          ['全部', ...trackOptions].map((t) => h('option', { value: t }, t === '全部' ? '赛道关系：全部' : t)))),
+      chipBox);
     function refresh() {
       chips.forEach((btn, i) => btn.setAttribute('aria-pressed', String(labels[i] === state.status)));
       const rows = entries.filter((e) => (state.status === '全部' || e.status === state.status)
         && (state.track === '全部' || e.track === state.track)
         && (!state.q || [e.site, e.industry, e.note, e.hint, e.method].filter(Boolean).join(' ').toLowerCase().includes(state.q)));
-      counter.textContent = `显示 ${rows.length} / ${entries.length} 个 · 点一行看详情`;
+      counter.textContent = `显示 ${rows.length} / ${entries.length} 个外链网站`;
       tbl.update(rows);
     }
     refresh();
-    return h('div', null, R.sectionTitle('台账完整清单', '这个独立站要发外链的所有外链网站；点一行看备注和每次回访记录'), h('div', { class: 'card' }, filters, tbl.el));
+    return h('div', null, R.sectionTitle('提交台账', '展开网站可查看备注和历次回访记录。'), h('div', { class: 'card list-card' }, filters, counter, tbl.el));
   }
 
   function renderSites(root, data, siteKey, onSwitch) {
     const sites = data.independent_sites;
     root.textContent = '';
     const site = sites.find((s) => s.site === siteKey) || sites[0];  // 没有独立站时是 undefined，开头就不显示日期
-    root.appendChild(header(site));
-    if (!sites.length) { root.appendChild(R.empty('还没有任何独立站的提交台账')); return; }
+    if (!site) { root.append(header(null), R.empty('还没有任何独立站的提交台账')); return; }
     const entries = site.entries;
     const libMap = new Map(data.library.map((s) => [s.site, s]));
-    root.appendChild(siteTabs(sites, site, onSwitch));
-    root.appendChild(siteHero(site, data.today, data.industries));
-    root.appendChild(kpis(site, entries, data.today, data.daily_limit));
-    root.appendChild(freeCoverageSection(site, data.library, data.tracks, data.industries));
-    root.appendChild(R.sectionTitle('进度总览', '台账里各状态的数量，以及从提交到收录的转化'));
-    root.appendChild(h('div', { class: 'grid grid-2' }, statusCard(entries), funnelCard(entries)));
-    root.appendChild(h('div', { style: { marginTop: '18px' } }, trendCard(entries, data.today)));
-    root.appendChild(includedSection(site, entries));
-    root.appendChild(R.sectionTitle('等审核和要动手的', '每日独立站外链回访看这里'));
-    root.appendChild(h('div', { class: 'grid grid-7-5' }, pendingCard(entries, data.today), actionCard(entries)));
-    root.appendChild(R.sectionTitle('按发外链原则看', `先发契合赛道、免费、dofollow 的；剩下的免费先于付费、dofollow 先于 nofollow，其他赛道的先给用户看；赛道关系按这个独立站的所属行业（${site.industry || '还没标行业'}）算`));
-    root.appendChild(h('div', { class: 'grid grid-2' }, ledgerTierCard(entries, data.tiers, data.daily_limit), notSentTierCard(site, data.library, data.tiers)));
-    root.appendChild(R.sectionTitle('收录和跳过的细分', '按业务类型看收录，外链链到哪一页，跳过的原因'));
-    root.appendChild(h('div', { class: 'grid grid-2' }, typeCard(entries), targetCard(site, entries)));
-    root.appendChild(h('div', { style: { marginTop: '18px' } }, skipSection(entries, libMap)));
-    root.appendChild(notSentSection(site, data.library, data.tracks, data.tiers));
-    root.appendChild(ledgerSection(site, entries, data.tracks));
+    root.append(
+      R.chapter('site-overview', '站点概览', 'globe', header(site), siteTabs(sites, site, onSwitch), siteHero(site, data.today, data.industries),
+        kpis(site, entries, data.today, data.daily_limit)),
+      R.chapter('site-coverage', '免费渠道覆盖', 'layers', freeCoverageSection(site, data.library, data.tracks, data.industries)),
+      R.chapter('site-progress', '提交与收录进度', 'trend', R.sectionTitle('提交与收录进度'),
+        h('div', { class: 'grid grid-2' }, statusCard(entries), funnelCard(entries)), trendCard(entries, data.today)),
+      R.chapter('site-included', '已收录外链', 'link', includedSection(site, entries)),
+      R.chapter('site-pending', '审核与待办', 'clock', R.sectionTitle('审核与待办', '查看等待审核的渠道和需要处理的提交。'),
+        h('div', { class: 'grid grid-7-5' }, pendingCard(entries, data.today), actionCard(entries))),
+      R.chapter('site-priority', '提交优先级', 'bars', R.sectionTitle('提交优先级',
+        `优先选择契合赛道的免费 dofollow 渠道。其余渠道先免费后付费，再看链接属性。其他赛道须先确认。本站行业为${site.industry || '未标注'}。`),
+        h('div', { class: 'grid grid-2' }, ledgerTierCard(entries, data.tiers, data.daily_limit), notSentTierCard(site, data.library, data.tiers))),
+      R.chapter('site-outcomes', '收录与跳过明细', 'pie', R.sectionTitle('收录与跳过明细'),
+        h('div', { class: 'grid grid-2' }, typeCard(entries), targetCard(site, entries)), skipSection(entries, libMap)),
+      R.chapter('site-available', '待开发免费渠道', 'check', notSentSection(site, data.library, data.tracks, data.tiers)),
+      R.chapter('site-ledger', '提交台账', 'list', ledgerSection(site, entries, data.tracks)));
     return site.site;
   }
 
