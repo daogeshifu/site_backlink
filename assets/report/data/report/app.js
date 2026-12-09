@@ -57,8 +57,8 @@
   function showMissing() {
     document.querySelector('main').replaceChildren(h('div', { class: 'missing-data' },
       h('h2', null, '还没有报告数据'),
-      h('p', null, '在 SKILL 目录运行 scripts/main.py：用户目录里的报告选菜单 5，SKILL 自带的外链库网页选菜单 8，再刷新这个页面。'),
-      h('p', null, h('code', null, '$env:PYTHONDONTWRITEBYTECODE="1"; "5" | python scripts/main.py'))));
+      h('p', null, '在项目目录运行 ', h('code', null, 'python scripts/main.py'),
+        '。选择菜单 5 生成用户报告，或选择菜单 8 刷新内置外链库，然后重新打开本页。')));
   }
 
   // #library 或 #site/<独立站>；没有独立站数据时只有 #library

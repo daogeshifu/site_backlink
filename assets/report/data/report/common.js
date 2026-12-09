@@ -136,14 +136,22 @@
         this.place(x, y);
       };
       document.addEventListener('pointermove', (e) => show(e.target, e.clientX, e.clientY));
+      document.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') show(e.target, e.clientX, e.clientY);
+      });
       document.addEventListener('pointerleave', () => this.hide());
       document.addEventListener('focusin', (e) => {
         if (!e.target._tip) return;
         const r = e.target.getBoundingClientRect();
         show(e.target, r.left + r.width / 2, r.top);
+        e.target.setAttribute('aria-describedby', this.el.id);
       });
-      document.addEventListener('focusout', () => this.hide());
-      window.addEventListener('scroll', () => this.hide(), { passive: true });
+      document.addEventListener('focusout', (e) => {
+        if (e.target._tip) e.target.removeAttribute('aria-describedby');
+        this.hide();
+      });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.hide(); });
+      window.addEventListener('scroll', () => this.hide(), { passive: true, capture: true });
     },
     render(info) {
       const el = this.el;
@@ -176,8 +184,9 @@
     return h('section', { id, class: 'report-section', tabindex: '-1', 'aria-label': label, dataset: { label, symbol } }, body);
   }
   function jumpTo(section) {
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     section.focus({ preventScroll: true });
-    section.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    section.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
   }
   function searchField(placeholder, oninput) {
     return h('label', { class: 'search-field' }, icon('search'), h('input', { type: 'search', placeholder, 'aria-label': '搜索', oninput }));

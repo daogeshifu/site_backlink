@@ -40,10 +40,10 @@
   function logoOf(site, cls) {
     if (site.logo) {
       const img = h('img', { src: site.logo, alt: '', class: cls || null });
-      img.addEventListener('error', () => img.replaceWith(h('div', { class: 'site-logo-fallback' }, site.name.slice(0, 1))));
+      img.addEventListener('error', () => img.replaceWith(h('span', { class: 'site-logo-fallback' }, site.name.slice(0, 1))));
       return img;
     }
-    return h('div', { class: 'site-logo-fallback' }, site.name.slice(0, 1));
+    return h('span', { class: 'site-logo-fallback' }, site.name.slice(0, 1));
   }
 
   function header(site) {
@@ -57,7 +57,7 @@
     return h('div', { class: 'site-tabs', role: 'tablist', 'aria-label': '选择独立站' }, sites.map((s) => {
       const included = s.entries.filter((e) => e.status === '已收录').length;
       return h('button', {
-        type: 'button', role: 'tab', class: 'site-tab', 'aria-selected': String(s.site === current.site),
+        type: 'button', role: 'tab', class: 'site-tab', tabindex: s.site === current.site ? 0 : -1, 'aria-selected': String(s.site === current.site),
         onclick: () => onSwitch(s.site),
       }, logoOf(s), h('span', null, h('span', { class: 'name' }, s.name), h('span', { class: 'meta' }, `${s.site} · 台账 ${s.entries.length} 个 · 已收录 ${included} 个`)));
     }));
@@ -206,7 +206,7 @@
         table,
         R.note(h('b', null, '怎么算的：'), '只算外链库现在判成免费类的。申请过 = 台账状态是已提交、已收录、被拒、未收录；还能申请 = 台账里待提交、待登录的，加上还没进这个独立站台账的；跳过的不算还能申请。',
           all.backlink ? `还能申请的 ${all.left} 个里，有 ${all.backlink} 个要挂回链或徽章，新站默认先不做。` : '',
-          '其他赛道的发之前要先问用户。还没进台账的清单在下面「外链库里还没给这个独立站发过的免费类外链网站」，可以按赛道关系排序。'))));
+          '其他赛道需先确认。「待开发免费渠道」列出尚未进入本站台账的网站，可按赛道关系排序。'))));
   }
 
   function statusCard(entries) {
@@ -282,7 +282,7 @@
     const withDays = rows.filter((e) => e.included_at && e.submitted_at).map((e) => R.daysBetween(e.submitted_at, e.included_at));
     const avg = withDays.length ? (withDays.reduce((a, b) => a + b, 0) / withDays.length).toFixed(1) : null;
     return h('div', null,
-      R.sectionTitle('已拿到的外链', avg ? `从提交到回访发现收录，平均 ${avg} 天（回访每天一次，实际收录可能更早）` : '对方已经放上链接的外链网站'),
+      R.sectionTitle('已收录外链', avg ? `从提交到回访发现收录，平均 ${avg} 天（回访每天一次，实际收录可能更早）` : '对方已经放上链接的外链网站'),
       h('div', { class: 'card' }, tbl.el));
   }
 
@@ -414,7 +414,7 @@
     }).filter((r) => r.n);
     return R.card('外链库里还没发的免费类，按发外链原则分档', `一共 ${free.length} 个；鼠标停在条上看每档排最前的几个`,
       rows.length ? C.hbars(rows, { labelW: '72px', valueW: '40px' }) : R.empty('外链库里的免费类外链网站都发过了'),
-      R.note('清单在下面「外链库里还没给这个独立站发过的免费类外链网站」，已经按发外链原则排好。'));
+      R.note('「待开发免费渠道」清单按提交优先级排列。'));
   }
 
   function skipSection(entries, libMap) {
@@ -443,6 +443,7 @@
 
   function notSentSection(site, lib, tracks, tiers) {
     const rows = lib.filter((s) => s.verdict === '免费类' && !s.used_by[site.site]);
+    const tierNames = tiers.filter((t) => rows.some((s) => planOf(s, site).tier === t.key)).map((t) => t.key);
     const byGroup = R.countBy(rows, (s) => s.group || R.UNSET);
     const backlink = rows.filter((s) => s.site_type === '要挂回链或徽章').length;
     const trackOf = (s) => (s.tracks || {})[site.site];
@@ -466,7 +467,7 @@
       detail: (s) => R.detailGrid([['怎么发', s.how], ['提交入口', s.entry_url ? R.link(s.entry_url) : null], ['要注意', s.check], ['付费档', s.paid_option], ['判断依据', s.reason]]),
     });
     return h('div', null,
-      R.sectionTitle('外链库里还没给这个独立站发过的免费类外链网站', `一共 ${rows.length} 个，按发外链原则排（${tiers.filter((t) => rows.some((s) => planOf(s, site).tier === t.key)).map((t) => t.key).join(' → ')}；同一档里先赛道关系、再 dofollow、再权重从高到低）；点一行看怎么发`),
+      R.sectionTitle('待开发免费渠道', `尚未进入本站台账的免费渠道共 ${rows.length} 个。${tierNames.length ? '按' + tierNames.join(' → ') + '排列，同档依次看赛道关系、dofollow 和权重。' : ''}`),
       h('div', { class: 'card' },
         h('div', { class: 'legend', style: { marginTop: 0, marginBottom: '14px' } },
           [...R.GROUPS, R.UNSET].map((g) => h('span', { class: 'legend-item' }, `${g} ${byGroup.get(g) || 0} 个`)),

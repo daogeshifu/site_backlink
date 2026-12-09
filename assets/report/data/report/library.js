@@ -71,7 +71,7 @@
       };
     });
     const freeAuto = lib.filter((s) => s.verdict === '免费类' && s.source === '自动预判').length;
-    return R.card('结论的核对来源', '按提交实测、人工复核与自动预判拆分各类渠道',
+    return R.card('结论的核对来源', '提交实测的依据最直接，其次为人工复核、自动预判。',
       C.hbars(rows, { labelW: '64px', valueW: '48px', tipValue: (x, total) => `${x.value} 个 · ${R.pct(x.value, total)}` }),
       C.legend(R.SOURCES.slice().reverse().map((s) => ({ name: s.key, color: s.color, desc: s.desc }))),
       R.note(h('b', null, `${freeAuto} 个免费渠道仅经自动预判`), '，提交前请先核对收录条件。'));
@@ -138,7 +138,7 @@
       };
     });
     const dofollow = free.filter((s) => s.dofollow === true).length;
-    return R.card('免费类外链网站的域名权重', '权重 = DataForSEO 的域名权重（0–100），越高，这个外链网站给的链接对排名帮助越大',
+    return R.card('免费渠道的域名权重', '按 DataForSEO 域名权重（0–100）分段统计',
       C.hbars(rows, { labelW: '86px', valueW: '40px' }),
       R.note(`有权重数据的免费类外链网站 ${withRank.length} 个；`, h('b', null, `${free.length - withRank.length} 个没有`),
         '（不是从竞品外链里查出来的，比如 web.cafe 投票导入的）。竞品在 ', h('b', null, `${dofollow} 个`), '免费类外链网站上拿到的是 dofollow 链接。'));
@@ -194,7 +194,7 @@
     return R.card('每个独立站发了多少', `外链库的 ${free.length} 个免费类外链网站，每个独立站发到了哪一步（没发过的灰色）`,
       C.hbars(rows, { labelW: '140px', valueW: '72px', max: free.length, tipValue: (x) => `${x.value} 个` }),
       C.legend(present.map((st) => ({ name: st, color: colorOf(st) }))),
-      R.note('没发过的免费类外链网站清单，在第二部分每个独立站的报告里按权重列出来了。'));
+      R.note('进入「独立站进度」的「待开发免费渠道」，可按优先级或权重查看尚未进入台账的网站。'));
   }
 
   // ---------- 完整清单 ----------
